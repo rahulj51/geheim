@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Block pushes that gitleaks flags as containing secrets.
+#
+# Install with:
+#   git config core.hooksPath .githooks
+#
+# Behavior:
+#   - If gitleaks is not installed, print a one-time install hint and
+#     ALLOW the push. Hook is best-effort; users opt in by installing
+#     gitleaks. Never silently block a developer who hasn't agreed to
+#     run this scanner.
+#   - If gitleaks is installed, scan commits in the push range.
+#     Findings -> exit 1, push blocked.
+#
+# Bypass with `git push --no-verify` if you know what you're doing.
+
+set -u
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "geheim: gitleaks not installed, skipping pre-push secret scan" >&2
+  echo "        install with: brew install gitleaks  (or see https://github.com/gitleaks/gitleaks)" >&2
+  exit 0
+fi
+
+remote_ref=""
+local_ref=""
+local_sha=""
+remote_sha=""
+
+# stdin format: <local-ref> <local-sha> <remote-ref> <remote-sha>\n...
+# Empty when nothing to push.
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ -z "$local_sha" ]; then
+    continue
+  fi
+
+  zero="0000000000000000000000000000000000000000"
+  if [ "$remote_sha" = "$zero" ]; then
+    # New branch: scan the entire branch history that's not yet on the
+    # remote. We approximate with HEAD; gitleaks supports git logs.
+    range="$local_sha"
+  else
+    range="${remote_sha}..${local_sha}"
+  fi
+
+  echo "geheim: gitleaks scanning $range ..." >&2
+  if ! gitleaks git --log-opts="$range" --redact >&2; then
+    echo "" >&2
+    echo "geheim: gitleaks found potential secrets in the push range." >&2
+    echo "        review the report above. To bypass after deliberate" >&2
+    echo "        review: git push --no-verify" >&2
+    exit 1
+  fi
+done
+
+exit 0

@@ -1,0 +1,27 @@
+# Local research / planning
+local-research/
+
+# Tooling state directories
+.claude/
+.omc/
+
+# Go build output
+/geheim
+/dist/
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Vendored deps committed once go mod is up; ignore module download cache
+go.sum.tmp
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# geheim runtime data — never commit
+.geheim/
